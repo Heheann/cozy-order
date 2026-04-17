@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="家庭訂餐系統圖示">
+  <defs>
+    <linearGradient id="bg" x1="0%" x2="100%" y1="0%" y2="100%">
+      <stop offset="0%" stop-color="#fff0e6" />
+      <stop offset="100%" stop-color="#fddbc8" />
+    </linearGradient>
+    <linearGradient id="tray" x1="0%" x2="100%" y1="0%" y2="100%">
+      <stop offset="0%" stop-color="#f4956a" />
+      <stop offset="100%" stop-color="#e87d52" />
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="64" fill="url(#bg)" />
+  <circle cx="196" cy="52" r="24" fill="#f4b482" opacity="0.8" />
+  <circle cx="52" cy="198" r="18" fill="#e8c070" opacity="0.6" />
+  <rect x="46" y="72" width="164" height="118" rx="30" fill="url(#tray)" />
+  <rect x="62" y="90" width="132" height="82" rx="22" fill="#fff8f0" />
+  <rect x="78" y="106" width="36" height="48" rx="14" fill="#ffd9c7" />
+  <rect x="122" y="106" width="56" height="18" rx="9" fill="#ffc76c" />
+  <rect x="122" y="132" width="26" height="22" rx="11" fill="#9fd4a5" />
+  <rect x="152" y="132" width="26" height="22" rx="11" fill="#f79b86" />
+  <path d="M190 54 214 24" stroke="#8b6551" stroke-linecap="round" stroke-width="8" />
+  <path d="M174 54 198 24" stroke="#8b6551" stroke-linecap="round" stroke-width="8" />
+  <path d="M64 188c18 18 46 28 64 28 20 0 44-8 64-28" fill="none" stroke="#8b6551" stroke-linecap="round" stroke-width="10" />
+</svg>

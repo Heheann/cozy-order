@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+
+{% block title %}家庭訂餐系統{% endblock %}
+
+{% block content %}
+  <section class="hero">
+    <div class="hero__bubble hero__bubble--right"></div>
+    <div class="hero__bubble hero__bubble--left"></div>
+    <a class="top-link" href="{{ url_for('admin') }}">管理後台</a>
+    <div class="hero__emoji">🍱</div>
+    <h1 class="hero__title">家庭訂餐系統</h1>
+    <p class="hero__subtitle">每天都要吃得開心，今天想吃什麼呢？</p>
+  </section>
+
+  <main class="page page--narrow stack lift-up">
+    <section class="card status-card {{ 'status-card--open' if menu and menu.is_open else 'status-card--closed' }}">
+      <div class="status-card__icon">{{ "🟢" if menu and menu.is_open else "🔴" }}</div>
+      <div>
+        <h2 class="card__title">{{ "今天開放訂餐！" if menu and menu.is_open else "今天沒有開放訂餐" }}</h2>
+        <p class="card__meta">
+          {% if menu %}
+            {% if menu.is_open %}
+              趕快選擇身份開始填單，晚點也能再回來修改。
+            {% else %}
+              管理者目前已將今天的訂餐功能關閉。
+            {% endif %}
+          {% else %}
+            目前還沒有建立今日菜單，請先到管理後台設定。
+          {% endif %}
+        </p>
+      </div>
+    </section>
+
+    <section class="card info-grid">
+      <article class="info-item">
+        <div class="info-item__icon">🏪</div>
+        <div>
+          <p class="info-item__label">今日餐廳</p>
+          <p class="info-item__value">{{ menu.store_name if menu and menu.store_name else "尚未設定" }}</p>
+        </div>
+      </article>
+      <article class="info-item">
+        <div class="info-item__icon">⏰</div>
+        <div>
+          <p class="info-item__label">截止時間</p>
+          <p class="info-item__value">{{ format_deadline(menu.deadline) if menu else "尚未設定" }}</p>
+        </div>
+      </article>
+    </section>
+
+    {% if menu and menu_image_url(menu) %}
+      <button
+        type="button"
+        class="image-card"
+        data-lightbox-trigger
+        data-image-src="{{ menu_image_url(menu) }}"
+        data-image-alt="今日菜單"
+      >
+        <img class="image-card__img" src="{{ menu_image_url(menu) }}" alt="今日菜單">
+        <span class="image-card__tag">📋 今日菜單</span>
+        <span class="image-card__hint">點擊放大查看</span>
+      </button>
+    {% else %}
+      <section class="card image-placeholder">
+        <div class="image-placeholder__emoji">🖼️</div>
+        <h2 class="card__title">今天還沒有上傳菜單圖片</h2>
+        <p class="card__meta">管理者可以到後台上傳圖片，家庭成員就能在手機上直接查看。</p>
+      </section>
+    {% endif %}
+
+    {% if menu and deadline_passed(menu.deadline) %}
+      <section class="card card--warning">
+        <h2 class="card__title">已超過截止時間</h2>
+        <p class="card__meta">目前只會提醒，不會阻擋送單；如果還要調整內容，仍可繼續填寫。</p>
+      </section>
+    {% endif %}
+
+    {% if menu and menu.is_open %}
+      <section class="stack-sm">
+        <div class="section-heading section-heading--center">
+          <h2>請選擇你是誰 👇</h2>
+          <p>選好身份後就可以填寫今天的外送餐點。</p>
+        </div>
+
+        <div class="member-grid">
+          {% for user in users %}
+            <a
+              class="member-card {% if user.id in ordered_user_ids %}member-card--ordered{% endif %}"
+              href="{{ url_for('order_page', user_id=user.id) }}"
+              style="--member-color: {{ user.color }}; --member-bg: {{ user.bg_color }};"
+            >
+              {% if user.id in ordered_user_ids %}
+                <span class="member-card__badge">✓</span>
+              {% endif %}
+              <span class="member-card__emoji">{{ user.emoji }}</span>
+              <span class="member-card__name">{{ user.name }}</span>
+              {% if user.id in ordered_user_ids %}
+                <span class="member-card__note">已填寫訂單</span>
+              {% else %}
+                <span class="member-card__note">點我訂餐</span>
+              {% endif %}
+            </a>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="card">
+        <div class="progress__header">
+          <div>
+            <h2 class="card__title">訂餐進度</h2>
+            <p class="card__meta">看看今天還有誰尚未填寫。</p>
+          </div>
+          <strong class="progress__count">{{ ordered_count }} / {{ users|length }} 人</strong>
+        </div>
+        <div class="progress">
+          <div
+            class="progress__fill"
+            style="width: {{ ((ordered_count / (users|length or 1)) * 100)|round(0, 'floor') }}%;"
+          ></div>
+        </div>
+        <p class="progress__caption">
+          {% if ordered_count == users|length %}
+            🎉 太好了，大家都已經填寫完成！
+          {% else %}
+            還有 {{ users|length - ordered_count }} 人尚未填寫。
+          {% endif %}
+        </p>
+      </section>
+    {% else %}
+      <section class="card card--empty">
+        <div class="card__emoji">💛</div>
+        <h2 class="card__title">現在先休息一下</h2>
+        <p class="card__meta">等管理者開啟今天的訂餐後，這裡就會出現成員選擇按鈕。</p>
+      </section>
+    {% endif %}
+  </main>
+{% endblock %}

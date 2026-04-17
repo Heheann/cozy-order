@@ -1,0 +1,145 @@
+{% extends "base.html" %}
+
+{% block title %}{{ user.name }}的訂餐頁{% endblock %}
+
+{% block content %}
+  <section class="hero hero--member" style="--member-color: {{ user.color }}; --member-bg: {{ user.bg_color }};">
+    <a class="top-link top-link--left" href="{{ url_for('index') }}">返回首頁</a>
+    <div class="member-hero">
+      <div class="member-hero__avatar">{{ user.emoji }}</div>
+      <div>
+        <p class="member-hero__eyebrow">你好！今天要吃什麼？</p>
+        <h1 class="hero__title hero__title--left">我是 {{ user.name }}</h1>
+        <p class="hero__subtitle hero__subtitle--left">
+          {{ menu.store_name if menu and menu.store_name else "尚未設定餐廳" }} · 截止 {{ format_deadline(menu.deadline) if menu else "尚未設定" }}
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <main class="page page--narrow stack lift-up">
+    {% if not menu %}
+      <section class="card card--empty">
+        <div class="card__emoji">🧾</div>
+        <h2 class="card__title">還沒有建立今日菜單</h2>
+        <p class="card__meta">請先回首頁或通知管理者到後台建立今天的訂餐內容。</p>
+        <a class="button button--primary" href="{{ url_for('index') }}">回首頁</a>
+      </section>
+    {% elif not menu.is_open %}
+      <section class="card card--warning">
+        <div class="card__emoji">🍵</div>
+        <h2 class="card__title">今天沒有開放訂餐</h2>
+        <p class="card__meta">管理者目前關閉了今日訂餐功能，你可以稍後再回來看看。</p>
+        <a class="button button--primary" href="{{ url_for('index') }}">回首頁</a>
+      </section>
+    {% else %}
+      {% if saved %}
+        <section class="card card--success">
+          <div class="card__emoji">🎉</div>
+          <h2 class="card__title">已成功送出</h2>
+          <p class="card__meta">訂單已儲存完成，如果想調整餐點，直接修改下面表單再送出一次就可以。</p>
+        </section>
+      {% endif %}
+
+      {% if existing_order %}
+        <section class="card card--soft">
+          <h2 class="card__title">已帶入你目前的訂單內容</h2>
+          <p class="card__meta">這份資料是你上次送出的版本，可以直接修改後重新儲存。</p>
+        </section>
+      {% endif %}
+
+      {% if deadline_passed(menu.deadline) %}
+        <section class="card card--warning">
+          <h2 class="card__title">已超過截止時間</h2>
+          <p class="card__meta">目前系統只會提醒，不會阻擋送單；如有需要仍可更新你的訂單。</p>
+        </section>
+      {% endif %}
+
+      {% if menu_image_url(menu) %}
+        <button
+          type="button"
+          class="image-card"
+          data-lightbox-trigger
+          data-image-src="{{ menu_image_url(menu) }}"
+          data-image-alt="今日菜單"
+        >
+          <img class="image-card__img image-card__img--short" src="{{ menu_image_url(menu) }}" alt="今日菜單">
+          <span class="image-card__tag">🔍 點擊放大</span>
+          <span class="image-card__hint">先看菜單再填寫</span>
+        </button>
+      {% endif %}
+
+      <form class="stack" action="{{ url_for('submit_order') }}" method="post" data-order-form novalidate>
+        <input type="hidden" name="user_id" value="{{ user.id }}">
+
+        <section class="card">
+          <div class="section-heading">
+            <h2>🍽️ 想吃什麼？</h2>
+            <p>請填寫完整餐點名稱，這個欄位必填。</p>
+          </div>
+          <label class="field">
+            <span class="field__label">餐點內容</span>
+            <input
+              class="input"
+              type="text"
+              name="item_text"
+              value="{{ existing_order.item_text if existing_order and existing_order.item_text else '' }}"
+              placeholder="例如：雞腿便當"
+              maxlength="100"
+              required
+            >
+            <span class="field__error" data-error-for="item_text"></span>
+          </label>
+
+          <div class="quick-picks">
+            <p class="quick-picks__label">快速選擇：</p>
+            <div class="quick-picks__items">
+              {% for meal in example_meals %}
+                <button type="button" class="chip-button" data-quick-fill="{{ meal }}" data-target="item_text">{{ meal }}</button>
+              {% endfor %}
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-heading">
+            <h2>📦 要幾份？</h2>
+            <p>可以用按鈕快速調整數量，也能直接輸入。</p>
+          </div>
+          <div class="quantity-control">
+            <button type="button" class="quantity-control__button" data-quantity-change="-1" aria-label="減少一份">−</button>
+            <input
+              class="quantity-control__input"
+              type="number"
+              name="quantity"
+              min="1"
+              value="{{ existing_order.quantity if existing_order else 1 }}"
+            >
+            <button type="button" class="quantity-control__button quantity-control__button--accent" data-quantity-change="1" aria-label="增加一份">＋</button>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="section-heading">
+            <h2>📝 備註</h2>
+            <p>像是少飯、不要香菜、加滷蛋，都可以直接寫在這裡。</p>
+          </div>
+          <label class="field">
+            <span class="field__label">備註（選填）</span>
+            <textarea
+              class="input textarea"
+              name="note"
+              rows="4"
+              maxlength="200"
+              placeholder="例如：飯少一點、不要辣、另外加滷蛋"
+            >{{ existing_order.note if existing_order and existing_order.note else '' }}</textarea>
+          </label>
+        </section>
+
+        <button class="button button--primary button--large" type="submit">
+          {{ "更新訂單" if existing_order else "送出訂單" }}
+        </button>
+      </form>
+    {% endif %}
+  </main>
+{% endblock %}

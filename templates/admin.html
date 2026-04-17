@@ -1,0 +1,234 @@
+{% extends "base.html" %}
+
+{% block title %}管理後台{% endblock %}
+
+{% block content %}
+  <section class="hero hero--admin">
+    <a class="top-link top-link--left" href="{{ url_for('index') }}">返回首頁</a>
+    <div class="hero__emoji">⚙️</div>
+    <h1 class="hero__title">管理後台</h1>
+    <p class="hero__subtitle">設定今日菜單、切換歷史紀錄，並查看全家的訂單狀態。</p>
+  </section>
+
+  <main class="page page--wide stack lift-up">
+    <section class="card history-card">
+      <div class="history-card__top">
+        <div>
+          <h2 class="card__title">菜單歷史</h2>
+          <p class="card__meta">最新一份菜單可以編輯，舊資料會保留下來供後台切換查看。</p>
+        </div>
+
+        <form action="{{ url_for('save_menu') }}" method="post">
+          <input type="hidden" name="action" value="create_today">
+          <button class="button button--secondary" type="submit">新增今日菜單</button>
+        </form>
+      </div>
+
+      {% if menu_history %}
+        <form method="get" class="history-select-form">
+          <label class="field">
+            <span class="field__label">切換查看菜單</span>
+            <select class="input" name="menu_id" onchange="this.form.submit()">
+              {% for menu_item in menu_history %}
+                <option value="{{ menu_item.id }}" {% if selected_menu and menu_item.id == selected_menu.id %}selected{% endif %}>
+                  #{{ menu_item.id }} · {{ menu_item.store_name if menu_item.store_name else "未命名餐廳" }} · 建立於 {{ format_deadline(menu_item.created_at) }}
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+        </form>
+      {% else %}
+        <p class="card__meta">目前還沒有任何菜單，請先建立第一份今日菜單。</p>
+      {% endif %}
+    </section>
+
+    {% if is_history_view %}
+      <section class="card readonly-banner">
+        <h2 class="card__title">你正在查看歷史菜單</h2>
+        <p class="card__meta">這份資料僅供查看，若要調整內容，請切回最新菜單。</p>
+      </section>
+    {% endif %}
+
+    <section class="admin-grid">
+      <section class="card">
+        <div class="section-heading">
+          <h2>今日設定</h2>
+          <p>
+            {% if selected_menu %}
+              {{ "目前正在編輯最新菜單。" if latest_menu and selected_menu.id == latest_menu.id else "歷史菜單目前為唯讀模式。" }}
+            {% else %}
+              先建立第一份菜單，首頁和點餐頁才會顯示內容。
+            {% endif %}
+          </p>
+        </div>
+
+        <form action="{{ url_for('save_menu') }}" method="post" enctype="multipart/form-data" class="stack">
+          <input type="hidden" name="action" value="update">
+          <input type="hidden" name="menu_id" value="{{ selected_menu.id if selected_menu else '' }}">
+
+          <label class="toggle-field">
+            <div>
+              <span class="field__label">開放訂餐</span>
+              <p class="field__help">
+                {% if selected_menu and selected_menu.is_open %}
+                  目前為開放狀態，首頁會顯示可選身份按鈕。
+                {% else %}
+                  目前為關閉狀態，首頁只會顯示暫停訂餐提示。
+                {% endif %}
+              </p>
+            </div>
+            <span class="toggle">
+              <input type="checkbox" name="is_open" {% if selected_menu and selected_menu.is_open %}checked{% endif %} {% if is_history_view %}disabled{% endif %}>
+              <span class="toggle__slider"></span>
+            </span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">店名</span>
+            <input
+              class="input"
+              type="text"
+              name="store_name"
+              value="{{ selected_menu.store_name if selected_menu else '' }}"
+              placeholder="例如：幸福便當"
+              maxlength="80"
+              {% if is_history_view %}disabled{% endif %}
+            >
+          </label>
+
+          <label class="field">
+            <span class="field__label">截止時間</span>
+            <input
+              class="input"
+              type="datetime-local"
+              name="deadline"
+              value="{{ deadline_to_input(selected_menu.deadline) if selected_menu else '' }}"
+              {% if is_history_view %}disabled{% endif %}
+            >
+            <span class="field__help">超過截止時間後只會提醒，不會阻擋使用者送出或修改。</span>
+          </label>
+
+          <label class="field">
+            <span class="field__label">菜單圖片</span>
+            <input
+              class="input"
+              type="file"
+              name="menu_image"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              data-image-preview-input
+              {% if is_history_view %}disabled{% endif %}
+            >
+            <span class="field__help">圖片會儲存到 static/uploads/，首頁和點餐頁都會直接顯示。</span>
+          </label>
+
+          <div class="image-preview">
+            {% if selected_menu and menu_image_url(selected_menu) %}
+              <img
+                src="{{ menu_image_url(selected_menu) }}"
+                alt="菜單預覽"
+                class="image-preview__img"
+                data-image-preview-target
+              >
+            {% else %}
+              <div class="image-preview__placeholder" data-image-preview-target>尚未上傳菜單圖片</div>
+            {% endif %}
+          </div>
+
+          {% if is_history_view %}
+            <div class="button button--muted button--block is-disabled">歷史菜單僅供查看</div>
+          {% else %}
+            <button class="button button--primary button--block" type="submit">
+              {{ "更新今日菜單" if latest_menu else "建立第一份菜單" }}
+            </button>
+          {% endif %}
+        </form>
+      </section>
+
+      <section class="stack">
+        <section class="card">
+          <div class="section-heading">
+            <h2>訂單列表</h2>
+            <p>{{ selected_menu.store_name if selected_menu and selected_menu.store_name else "尚未設定餐廳" }}</p>
+          </div>
+
+          {% if selected_menu %}
+            {% if orders %}
+              <div class="order-list">
+                {% for order in orders %}
+                  <article class="order-item" style="--member-color: {{ order.color }}; --member-bg: {{ order.bg_color }};">
+                    <div class="order-item__avatar">{{ order.emoji }}</div>
+                    <div class="order-item__content">
+                      <div class="order-item__header">
+                        <strong>{{ order.user_name }}</strong>
+                        <span class="tag">{{ order.quantity }} 份</span>
+                      </div>
+                      <p class="order-item__meal">{{ order.item_text }}</p>
+                      {% if order.note %}
+                        <p class="order-item__note">備註：{{ order.note }}</p>
+                      {% endif %}
+                    </div>
+                  </article>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="card card--empty">
+                <div class="card__emoji">📭</div>
+                <h2 class="card__title">目前還沒有任何訂單</h2>
+                <p class="card__meta">當家庭成員送出表單後，這裡就會自動列出內容。</p>
+              </div>
+            {% endif %}
+          {% else %}
+            <p class="card__meta">建立菜單後，這裡會顯示今天所有人的訂單。</p>
+          {% endif %}
+        </section>
+
+        <section class="card">
+          <div class="section-heading">
+            <h2>尚未填寫的人</h2>
+            <p>用固定成員名單比對本次菜單已送出的訂單。</p>
+          </div>
+
+          {% if selected_menu %}
+            {% if unordered_users %}
+              <div class="member-chip-list">
+                {% for user in unordered_users %}
+                  <div class="member-chip" style="--member-color: {{ user.color }}; --member-bg: {{ user.bg_color }};">
+                    <span class="member-chip__emoji">{{ user.emoji }}</span>
+                    <span class="member-chip__name">{{ user.name }}</span>
+                    <span class="member-chip__status">未填</span>
+                  </div>
+                {% endfor %}
+              </div>
+            {% else %}
+              <div class="card card--success">
+                <div class="card__emoji">🎉</div>
+                <h2 class="card__title">大家都填好了！</h2>
+                <p class="card__meta">這份菜單的所有家庭成員都已送出訂單。</p>
+              </div>
+            {% endif %}
+          {% else %}
+            <p class="card__meta">建立菜單後才能開始比對尚未填寫的人。</p>
+          {% endif %}
+        </section>
+
+        <section class="stats-grid">
+          <article class="stat-card">
+            <span class="stat-card__emoji">✅</span>
+            <strong class="stat-card__value">{{ orders|length }}</strong>
+            <span class="stat-card__label">已送出訂單</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-card__emoji">⏳</span>
+            <strong class="stat-card__value">{{ unordered_users|length }}</strong>
+            <span class="stat-card__label">尚未填寫</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-card__emoji">📦</span>
+            <strong class="stat-card__value">{{ total_quantity }}</strong>
+            <span class="stat-card__label">總份數</span>
+          </article>
+        </section>
+      </section>
+    </section>
+  </main>
+{% endblock %}
