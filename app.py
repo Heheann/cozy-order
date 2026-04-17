@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import sqlite3
 from datetime import datetime
 from pathlib import Path
@@ -19,10 +20,19 @@ from flask import (
 from werkzeug.utils import secure_filename
 
 BASE_DIR = Path(__file__).resolve().parent
-DATABASE_PATH = BASE_DIR / "family_orders.db"
 STATIC_DIR = BASE_DIR / "static"
-UPLOAD_DIR = STATIC_DIR / "uploads"
+
+if os.getenv("DATA_DIR"):
+    DATA_DIR = Path(os.getenv("DATA_DIR", "")).resolve()
+    DATABASE_PATH = Path(os.getenv("DATABASE_PATH", DATA_DIR / "family_orders.db")).resolve()
+    UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", DATA_DIR / "uploads")).resolve()
+else:
+    DATA_DIR = BASE_DIR
+    DATABASE_PATH = Path(os.getenv("DATABASE_PATH", BASE_DIR / "family_orders.db")).resolve()
+    UPLOAD_DIR = Path(os.getenv("UPLOAD_DIR", STATIC_DIR / "uploads")).resolve()
+
 ALLOWED_IMAGE_EXTENSIONS = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
+UPLOADS_IN_STATIC = UPLOAD_DIR.is_relative_to(STATIC_DIR.resolve())
 
 DEFAULT_USERS = ["阿公", "阿嬤", "爸爸", "媽媽", "大姑姑", "弟弟", "姐姐"]
 USER_STYLES = {
@@ -37,11 +47,12 @@ USER_STYLES = {
 EXAMPLE_MEALS = ["雞腿便當", "排骨便當", "魚排便當", "素食便當", "控肉便當"]
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = "family-order-dev-key"
+app.config["SECRET_KEY"] = os.getenv("SECRET_KEY", "family-order-dev-key")
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024
 
 
 def ensure_project_files() -> None:
+    DATABASE_PATH.parent.mkdir(parents=True, exist_ok=True)
     UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
 
@@ -161,7 +172,11 @@ def menu_image_url(menu_row: sqlite3.Row | dict[str, Any] | None) -> str | None:
     image_path = dict(menu_row).get("image_path")
     if not image_path:
         return None
-    return url_for("static", filename=image_path)
+    filename = Path(image_path).name
+    if UPLOADS_IN_STATIC:
+        relative_upload_dir = UPLOAD_DIR.relative_to(STATIC_DIR).as_posix().strip("/")
+        return url_for("static", filename=f"{relative_upload_dir}/{filename}")
+    return url_for("uploaded_file", filename=filename)
 
 
 def fetch_users() -> list[dict[str, Any]]:
@@ -242,7 +257,7 @@ def save_uploaded_image(file_storage) -> str | None:
     filename = f"{datetime.now().strftime('%Y%m%d%H%M%S')}-{stem}{suffix}"
     save_path = UPLOAD_DIR / filename
     file_storage.save(save_path)
-    return f"uploads/{filename}"
+    return filename
 
 
 @app.context_processor
@@ -434,6 +449,11 @@ def save_menu():
 
     db.commit()
     return redirect(url_for("admin", menu_id=menu_id))
+
+
+@app.get("/uploads/<path:filename>")
+def uploaded_file(filename: str):
+    return send_from_directory(str(UPLOAD_DIR), filename)
 
 
 @app.get("/sw.js")

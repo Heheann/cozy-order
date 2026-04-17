@@ -1,0 +1,22 @@
+services:
+  - type: web
+    name: cozy-order
+    runtime: python
+    repo: https://github.com/Heheann/cozy-order.git
+    branch: main
+    plan: starter
+    region: singapore
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /
+    disk:
+      name: cozy-order-data
+      mountPath: /opt/render/project/src/render_data
+      sizeGB: 1
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.11.11
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DATA_DIR
+        value: /opt/render/project/src/render_data
